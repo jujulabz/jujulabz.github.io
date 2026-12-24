@@ -278,6 +278,9 @@ const $ = (sel, root = document) => root.querySelector(sel)
     signinDlg.showModal();
   }
 
+  applyOwnerMode();
+  window.addEventListener("hashchange", applyOwnerMode);
+
     $$("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
   $("[data-signout]").addEventListener("click", () => {
     forgetToken();
