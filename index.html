@@ -1,147 +1,304 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Melissa — Portfolio</title>
-  <meta name="description" content="Portfolio of Melissa: current projects, code on GitHub, what I'm reading, and reviews.">
-  <link rel="icon" href="data:image/svg+xml,...">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
-</head>
-<body>
- <a class ="skip" href="#main">Skip to content</a>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Melissa — Portfolio</title>
+    <meta
+      name="description"
+      content="Portfolio of Melissa: current projects, code on GitHub, what I'm reading, and reviews."
+    />
+    <link rel="icon" href="data:image/svg+xml,..." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
 
- <header class="topbar">
-    <a class="brand" href="#top" data-name>Melissa</a>
-    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
-    <nav id="nav" class="nav">
+    <header class="topbar">
+      <a class="brand" href="#top" data-name>Melissa</a>
+      <button
+        class="menu-toggle"
+        type="button"
+        aria-expanded="false"
+        aria-controls="nav"
+      >
+        Menu
+      </button>
+      <nav id="nav" class="nav">
         <a href="#projects">Projects</a>
         <a href="#writing">Writing</a>
         <a href="#code">Code</a>
         <a href="#certification">Certification</a>
         <a href="#reading">Reading</a>
         <a href="#reviews">Reviews</a>
+      </nav>
+    </header>
 
-    </nav>
- </header>
-
-   <main id="main">
-    <section class="hero" id="top">
-      <div class="trace" aria-hidden="true">
-        <svg viewBox="0 0 600 200" preserveAspectRatio="none"><path d="M0 160 H120 L160 120 H300 L330 90 H460 L500 40 H600"/></svg>
-      </div>
-      <div class="hero-text">
-        <p class="hello">Welcome I'm,</p>
-        <h1 class="glow" data-name>Melissa</h1>
-        <p class="tagline" data-tagline></p>
-        <p class="about" data-about></p>
-        <div class="socials">
-          <a class="btn btn-solid" data-github target="_blank" rel="noopener">
-            <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M8 0C3.58 0 ... 8-8z"/></svg>
-            GitHub
-          </a>
-          <a class="btn btn-line" data-linkedin target="_blank" rel="noopener">
-            <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M0 1.15C0 ... h2.4z"/></svg>
-            LinkedIn
-          </a>
-          <a class="btn btn-ghost" data-email hidden>Email me</a>
+    <main id="main">
+      <section class="hero" id="top">
+        <div class="trace" aria-hidden="true">
+          <svg viewBox="0 0 600 200" preserveAspectRatio="none">
+            <path d="M0 160 H120 L160 120 H300 L330 90 H460 L500 40 H600" />
+          </svg>
         </div>
-      </div>
-      <figure class="portrait" data-portrait hidden>
-        <img data-photo alt="" width="800" height="800">
-      </figure>
-    </section>
+        <div class="hero-text">
+          <p class="hello">Welcome I'm,</p>
+          <h1 class="glow" data-name>Melissa</h1>
+          <p class="tagline" data-tagline></p>
+          <p class="about" data-about></p>
+          <div class="socials">
+            <a class="btn btn-solid" data-github target="_blank" rel="noopener">
+              <svg aria-hidden="true" viewBox="0 0 16 16">
+                <path d="M8 0C3.58 0 ... 8-8z" />
+              </svg>
+              GitHub
+            </a>
+            <a
+              class="btn btn-line"
+              data-linkedin
+              target="_blank"
+              rel="noopener"
+            >
+              <svg aria-hidden="true" viewBox="0 0 16 16">
+                <path d="M0 1.15C0 ... h2.4z" />
+              </svg>
+              LinkedIn
+            </a>
+            <a class="btn btn-ghost" data-email hidden>Email me</a>
+          </div>
+        </div>
+        <figure class="portrait" data-portrait hidden>
+          <img data-photo alt="" width="800" height="800" />
+        </figure>
+      </section>
 
-        <section class="section" id="projects" aria-labelledby="projects-h">
-      <div class="section-head">
-        <h2 id="projects-h">What I'm working on</h2>
-        <div class="carousel-controls">
-          <button class="icon-btn" data-prev aria-label="Previous project">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-          </button>
-          <span class="counter" data-counter aria-live="polite"></span>
-          <button class="icon-btn" data-next aria-label="Next project">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      <section class="section" id="projects" aria-labelledby="projects-h">
+        <div class="section-head">
+          <h2 id="projects-h">What I'm working on</h2>
+          <div class="carousel-controls">
+            <button class="icon-btn" data-prev aria-label="Previous project">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M15 5l-7 7 7 7" />
+              </svg>
+            </button>
+            <span class="counter" data-counter aria-live="polite"></span>
+            <button class="icon-btn" data-next aria-label="Next project">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div
+          class="carousel"
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="Current projects"
+          tabindex="0"
+        >
+          <ul class="track" data-track></ul>
+        </div>
+        <div
+          class="dots"
+          data-dots
+          role="tablist"
+          aria-label="Choose a project"
+        ></div>
+      </section>
+
+      <section class="section" id="writing" aria-labelledby="writing-h">
+        <div class="section-head">
+          <h2 id="writing-h">Writing</h2>
+        </div>
+        <p>Writing and posts will appear here.</p>
+      </section>
+
+      <section class="section" id="code" aria-labelledby="code-h">
+        <div class="section-head">
+          <h2 id="code-h">Code</h2>
+        </div>
+        <ul class="repo-list" data-repos></ul>
+      </section>
+
+      <section
+        class="section"
+        id="certification"
+        aria-labelledby="certification-h"
+      >
+        <div class="section-head">
+          <h2 id="certification-h">Certification</h2>
+        </div>
+        <p>AWS Certified Cloud Practitioner.</p>
+      </section>
+
+      <section class="section" id="reading" aria-labelledby="reading-h">
+        <div class="section-head">
+          <h2 id="reading-h">Reading</h2>
+          <button
+            class="link-btn"
+            type="button"
+            data-owner-only
+            data-edit-shelf
+            hidden
+          >
+            Edit shelf
           </button>
         </div>
-      </div>
-      <div class="carousel" role="region" aria-roledescription="carousel" aria-label="Current projects" tabindex="0">
-        <ul class="track" data-track></ul>
-      </div>
-      <div class="dots" data-dots role="tablist" aria-label="Choose a project"></div>
-    </section>
+        <ul class="shelf" data-books></ul>
+      </section>
 
-    <section class="section" id="writing" aria-labelledby="writing-h">
-      <div class="section-head">
-        <h2 id="writing-h">Writing</h2>
-      </div>
-      <p>Writing and posts will appear here.</p>
-    </section>
+      <section class="section" id="reviews" aria-labelledby="reviews-h">
+        <div class="section-head">
+          <h2 id="reviews-h">Reviews</h2>
+          <p class="avg" data-avg></p>
+        </div>
+        <div class="reviews-grid">
+          <form class="review-form" data-review-form novalidate>
+            <h3>Leave a review</h3>
+            <label for="r-name">Your name</label>
+            <input
+              id="r-name"
+              name="name"
+              maxlength="60"
+              required
+              autocomplete="name"
+            />
+            <label for="r-role"
+              >How you know me <span class="opt">(optional)</span></label
+            >
+            <input
+              id="r-role"
+              name="role"
+              maxlength="80"
+              placeholder="Classmate, teammate, client…"
+            />
+            <fieldset class="stars">
+              <legend>Rating</legend>
+              <div class="star-row">
+                <input
+                  type="radio"
+                  id="s5"
+                  name="rating"
+                  value="5"
+                  required
+                /><label for="s5"><span class="sr">5 stars</span></label>
+                <input type="radio" id="s4" name="rating" value="4" /><label
+                  for="s4"
+                  ><span class="sr">4 stars</span></label
+                >
+                <input type="radio" id="s3" name="rating" value="3" /><label
+                  for="s3"
+                  ><span class="sr">3 stars</span></label
+                >
+                <input type="radio" id="s2" name="rating" value="2" /><label
+                  for="s2"
+                  ><span class="sr">2 stars</span></label
+                >
+                <input type="radio" id="s1" name="rating" value="1" /><label
+                  for="s1"
+                  ><span class="sr">1 star</span></label
+                >
+              </div>
+            </fieldset>
+            <label for="r-msg">Your review</label>
+            <textarea
+              id="r-msg"
+              name="message"
+              rows="4"
+              maxlength="600"
+              required
+            ></textarea>
+            <p class="form-error" data-form-error role="alert"></p>
+            <button class="btn btn-solid" type="submit">Post review</button>
+          </form>
+          <ul class="review-list" data-reviews aria-live="polite"></ul>
+        </div>
 
-    <section class="section" id="code" aria-labelledby="code-h">
-      <div class="section-head">
-        <h2 id="code-h">Code</h2>
-      </div>
-      <ul class="repo-list" data-repos></ul>
-    </section>
+        <div class="owner-bar" data-owner-only hidden>
+          <span data-owner-label>Owner mode</span>
+          <button class="link-btn" type="button" data-signout>Sign out</button>
+        </div>
 
-    <section class="section" id="certification" aria-labelledby="certification-h">
-      <div class="section-head">
-        <h2 id="certification-h">Certification</h2>
-      </div>
-      <p>AWS Certified Cloud Practitioner.</p>
-    </section>
+        <dialog class="editor" data-signin-dialog aria-labelledby="signin-h">
+          <div class="editor-head">
+            <h2 id="signin-h">Unlock editing</h2>
+            <button
+              class="icon-btn"
+              type="button"
+              data-close
+              aria-label="Close"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
+          <div class="editor-signin">
+            <p>
+              Only the site owner can save changes. Paste your GitHub token to
+              unlock editing.
+            </p>
+            <label for="gh-token">GitHub token</label>
+            <input
+              id="gh-token"
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <label class="check"
+              ><input type="checkbox" id="gh-remember" /> Remember on this
+              device</label
+            >
+            <button class="btn btn-solid" type="button" data-unlock>
+              Unlock editing
+            </button>
+          </div>
+          <p class="editor-status" role="status"></p>
+        </dialog>
 
-    <section class="section" id="reading" aria-labelledby="reading-h">
-      <div class="section-head">
-        <h2 id="reading-h">Reading</h2>
-      </div>
-      <ul class="shelf" data-books></ul>
-    </section>
+        <dialog class="editor" data-shelf-dialog aria-labelledby="shelf-h">
+          <div class="editor-head">
+            <h2 id="shelf-h">Edit your bookshelf</h2>
+            <button
+              class="icon-btn"
+              type="button"
+              data-close
+              aria-label="Close"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
+          <ul class="edit-list" data-edit-list></ul>
+          <button class="btn btn-ghost" type="button" data-add-book>
+            Add a book
+          </button>
+          <div class="editor-actions">
+            <button class="btn btn-solid" type="button" data-save-shelf>
+              Save shelf
+            </button>
+          </div>
+          <p class="editor-status" role="status"></p>
+        </dialog>
+      </section>
+    </main>
 
-        <section class="section" id="reviews" aria-labelledby="reviews-h">
-      <div class="section-head">
-        <h2 id="reviews-h">Reviews</h2>
-        <p class="avg" data-avg></p>
-      </div>
-      <div class="reviews-grid">
-        <form class="review-form" data-review-form novalidate>
-          <h3>Leave a review</h3>
-          <label for="r-name">Your name</label>
-          <input id="r-name" name="name" maxlength="60" required autocomplete="name">
-          <label for="r-role">How you know me <span class="opt">(optional)</span></label>
-          <input id="r-role" name="role" maxlength="80" placeholder="Classmate, teammate, client…">
-          <fieldset class="stars">
-            <legend>Rating</legend>
-            <div class="star-row">
-              <input type="radio" id="s5" name="rating" value="5" required><label for="s5"><span class="sr">5 stars</span></label>
-              <input type="radio" id="s4" name="rating" value="4"><label for="s4"><span class="sr">4 stars</span></label>
-              <input type="radio" id="s3" name="rating" value="3"><label for="s3"><span class="sr">3 stars</span></label>
-              <input type="radio" id="s2" name="rating" value="2"><label for="s2"><span class="sr">2 stars</span></label>
-              <input type="radio" id="s1" name="rating" value="1"><label for="s1"><span class="sr">1 star</span></label>
-            </div>
-          </fieldset>
-          <label for="r-msg">Your review</label>
-          <textarea id="r-msg" name="message" rows="4" maxlength="600" required></textarea>
-          <p class="form-error" data-form-error role="alert"></p>
-          <button class="btn btn-solid" type="submit">Post review</button>
-        </form>
-        <ul class="review-list" data-reviews aria-live="polite"></ul>
-      </div>
-    </section>
-  </main>
+    <footer class="footer">
+      <p>© <span data-year></span> <span data-name>Melissa</span></p>
+      <p>
+        <a data-github target="_blank" rel="noopener">GitHub</a>
+        <a data-linkedin target="_blank" rel="noopener">LinkedIn</a>
+      </p>
+    </footer>
 
-  <footer class="footer">
-    <p>© <span data-year></span> <span data-name>Melissa</span></p>
-    <p><a data-github target="_blank" rel="noopener">GitHub</a> <a data-linkedin target="_blank" rel="noopener">LinkedIn</a></p>
-  </footer>
-
-  <script src="content.js"></script>
-  <script src="app.js"></script>
-
-
-</body>
+    <script src="content.js"></script>
+    <script src="app.js"></script>
+  </body>
 </html>
