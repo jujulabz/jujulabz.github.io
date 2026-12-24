@@ -43,9 +43,9 @@ window.SITE = {
   learning: ["AI Fluency: Framework and foundations via Claude Academy", "Claude 101 via Claude Academy", "Java"],
   comments: {
     repo: "jujulabz/jujulabz.github.io",
-    repoId: "",
+    repoId: "R_kgDOWeLatQ",
     category: "Comments",
-    categoryId: ""
+    categoryId: "DIC_kwDOWeLatc4DOTG2"
   },
   certifications: [
     {
