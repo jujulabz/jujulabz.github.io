@@ -95,6 +95,7 @@
             </button>
           </div>
         </div>
+
         <div
           class="carousel"
           role="region"
@@ -115,8 +116,90 @@
       <section class="section" id="writing" aria-labelledby="writing-h">
         <div class="section-head">
           <h2 id="writing-h">Writing</h2>
+          <button
+            class="link-btn"
+            type="button"
+            data-owner-only
+            data-new-post
+            hidden
+          >
+            New post
+          </button>
         </div>
-        <p>Writing and posts will appear here.</p>
+
+        <div data-post-list-view>
+          <p class="learning" data-learning hidden></p>
+          <div class="post-tools">
+            <div class="filters" role="group" aria-label="Show posts of type">
+              <button
+                class="chip"
+                type="button"
+                data-filter="all"
+                aria-pressed="true"
+              >
+                All
+              </button>
+              <button
+                class="chip"
+                type="button"
+                data-filter="research"
+                aria-pressed="false"
+              >
+                Research papers
+              </button>
+              <button
+                class="chip"
+                type="button"
+                data-filter="thoughts"
+                aria-pressed="false"
+              >
+                Thoughts on AI
+              </button>
+            </div>
+            <label class="sr" for="post-search">Search posts</label>
+            <input
+              id="post-search"
+              class="search"
+              type="search"
+              placeholder="Search posts"
+              data-post-search
+            />
+          </div>
+          <ul class="post-list" data-post-list aria-live="polite"></ul>
+        </div>
+
+        <article class="post" data-post-view hidden>
+          <button class="link-btn back" type="button" data-post-back>
+            All posts
+          </button>
+          <p class="post-meta" data-post-meta></p>
+          <h3 class="post-title" data-post-title tabindex="-1"></h3>
+          <ul class="tags" data-post-tags></ul>
+          <div class="post-actions">
+            <a
+              class="btn btn-solid"
+              data-post-pdf
+              target="_blank"
+              rel="noopener"
+              hidden
+              >Read the full paper (PDF)</a
+            >
+            <button class="btn btn-ghost" type="button" data-post-share>
+              Copy link
+            </button>
+            <button
+              class="link-btn"
+              type="button"
+              data-owner-only
+              data-post-edit
+              hidden
+            >
+              Edit post
+            </button>
+          </div>
+          <div class="post-body" data-post-body></div>
+          <div class="comments" data-comments></div>
+        </article>
       </section>
 
       <section class="section" id="code" aria-labelledby="code-h">
@@ -287,6 +370,58 @@
           </div>
           <p class="editor-status" role="status"></p>
         </dialog>
+
+          <dialog class="editor editor-wide" data-post-dialog aria-labelledby="post-editor-h">
+    <div class="editor-head">
+      <h2 id="post-editor-h">New post</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="post-form">
+      <div class="field wide">
+        <label for="pe-title">Title</label>
+        <input id="pe-title" maxlength="140">
+      </div>
+      <div class="field">
+        <label for="pe-type">Type</label>
+        <select id="pe-type">
+          <option value="thoughts">Thoughts on AI</option>
+          <option value="research">Research paper</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="pe-date">Date</label>
+        <input id="pe-date" type="date">
+      </div>
+      <div class="field wide">
+        <label for="pe-tags">Tags <span class="opt">(separate with commas)</span></label>
+        <input id="pe-tags" placeholder="AI, Machine learning">
+      </div>
+      <div class="field wide">
+        <label for="pe-summary">Summary <span class="opt">(shown in the list, one or two sentences)</span></label>
+        <textarea id="pe-summary" rows="2" maxlength="300"></textarea>
+      </div>
+      <div class="field wide">
+        <div class="body-head">
+          <label for="pe-body">Post</label>
+          <button class="link-btn" type="button" data-toggle-preview aria-pressed="false">Preview</button>
+        </div>
+        <textarea id="pe-body" rows="14" spellcheck="true" placeholder="Write in Markdown: ## Heading, **bold**, *italic*, - lists, [link](https://…)"></textarea>
+        <div class="post-body preview" data-body-preview hidden></div>
+      </div>
+      <div class="field wide">
+        <label for="pe-pdf">Paper PDF <span class="opt">(optional)</span></label>
+        <input id="pe-pdf" type="file" accept="application/pdf">
+        <p class="hint" data-pdf-current></p>
+      </div>
+    </div>
+    <div class="editor-actions">
+      <button class="btn btn-solid" type="button" data-publish>Publish</button>
+      <button class="link-btn danger" type="button" data-unpublish hidden>Unpublish</button>
+    </div>
+    <p class="editor-status" role="status"></p>
+  </dialog>
       </section>
     </main>
 
@@ -299,6 +434,7 @@
     </footer>
 
     <script src="content.js"></script>
+    <script src="markdown.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

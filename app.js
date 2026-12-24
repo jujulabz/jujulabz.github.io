@@ -362,7 +362,7 @@ const $ = (sel, root = document) => root.querySelector(sel)
       fail(shelfDlg, err);
     }
   });
-  
+
   (async () => {
     try {
       const res = await fetch(S.repo.booksPath, { cache: "no-store" });
@@ -372,5 +372,278 @@ const $ = (sel, root = document) => root.querySelector(sel)
     } catch {
       shelf.replaceChildren(el("li", { class: "empty", text: "The bookshelf couldn't load. Open the site through a web server (like Live Server), not straight from the file." }));
     }
+  })();
+
+    /* ---------- Post editor ---------- */
+  const postDlg = $("[data-post-dialog]");
+  const pe = (id) => $(`#pe-${id}`);
+  const preview = $("[data-body-preview]");
+  const previewBtn = $("[data-toggle-preview]");
+  const unpublishBtn = $("[data-unpublish]");
+  let editing = null; // the post being edited, or null for a new one
+
+  const slugify = (text) =>
+    text.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "post";
+  const today = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+
+  function showPreview(on) {
+    previewBtn.setAttribute("aria-pressed", on);
+    previewBtn.textContent = on ? "Keep writing" : "Preview";
+    pe("body").hidden = on;
+    preview.hidden = !on;
+    if (on) preview.replaceChildren(renderMarkdown(pe("body").value));
+  }
+  previewBtn.addEventListener("click", () => showPreview(pe("body").hidden === false));
+
+  async function openPostEditor(post) {
+    editing = post || null;
+    $("#post-editor-h").textContent = post ? "Edit post" : "New post";
+    pe("title").value = post ? post.title : "";
+    pe("type").value = post ? post.type : "thoughts";
+    pe("date").value = post ? post.date : today();
+    pe("tags").value = post ? (post.tags || []).join(", ") : "";
+    pe("summary").value = post ? post.summary : "";
+    pe("body").value = "";
+    pe("pdf").value = "";
+    $("[data-pdf-current]").textContent = post && post.pdf ? `Attached now: ${post.pdf}. Choose a file to replace it.` : "";
+    unpublishBtn.hidden = !post;
+    unpublishBtn.textContent = "Unpublish";
+    showPreview(false);
+    say(postDlg, "");
+    postDlg.showModal();
+    if (post) {
+      try {
+        pe("body").value = bodyCache[post.slug] ?? (await (await fetch(`posts/${post.slug}.md`, { cache: "no-store" })).text());
+      } catch {
+        say(postDlg, "Couldn't load this post's text. Close and try again.", "error");
+      }
+    }
+    pe("title").focus();
+  }
+
+  $("[data-new-post]").addEventListener("click", () => requireOwner(() => openPostEditor(null)));
+  $("[data-post-edit]").addEventListener("click", () => requireOwner(() => openPostEditor(current)));
+
+    $("[data-publish]").addEventListener("click", async () => {
+    const title = pe("title").value.trim();
+    const body = pe("body").value.trim();
+    const file = pe("pdf").files[0];
+    if (!title) return say(postDlg, "Give the post a title.", "error");
+    if (!body) return say(postDlg, "Write the post before publishing.", "error");
+    if (file && file.size > 20 * 1024 * 1024) return say(postDlg, "That PDF is over 20 MB. Compress it or link to it instead.", "error");
+
+    let slug = editing ? editing.slug : slugify(title);
+    if (!editing) {
+      const base = slug;
+      for (let n = 2; posts.some((p) => p.slug === slug); n++) slug = `${base}-${n}`;
+    }
+    const entry = {
+      slug,
+      title,
+      type: pe("type").value,
+      date: pe("date").value || today(),
+      tags: pe("tags").value.split(",").map((t) => t.trim()).filter(Boolean),
+      summary: pe("summary").value.trim(),
+      pdf: editing ? editing.pdf || "" : "",
+    };
+    try {
+      if (file) {
+        say(postDlg, "Uploading the PDF…");
+        entry.pdf = `papers/${slug}.pdf`;
+        await putFile(entry.pdf, bytesToBase64(new Uint8Array(await file.arrayBuffer())), `Add paper: ${title}`);
+      }
+      say(postDlg, "Saving the post…");
+      await putFile(`posts/${slug}.md`, toBase64(body + "\n"), `${editing ? "Update" : "Publish"} post: ${title}`);
+      const next = [entry, ...posts.filter((p) => p.slug !== slug)].sort((a, b) => b.date.localeCompare(a.date));
+      await putFile(POSTS, toBase64(JSON.stringify(next, null, 2) + "\n"), `Update post list: ${title}`);
+      posts = next;
+      bodyCache[slug] = body;
+      renderPostList();
+      say(postDlg, "Published. It's live here now; everyone else sees it within a few minutes.", "ok");
+      setTimeout(() => {
+        postDlg.close();
+        if (location.hash === `#post-${slug}`) openPost(slug);
+        else location.hash = `post-${slug}`;
+      }, 1200);
+    } catch (err) {
+      fail(postDlg, err);
+    }
+  });
+
+  // Unpublishing takes the post off the site but keeps its file in the repo, in case you want it back.
+  let confirmTimer = null;
+  unpublishBtn.addEventListener("click", async () => {
+    if (!confirmTimer) {
+      unpublishBtn.textContent = "Click again to unpublish";
+      confirmTimer = setTimeout(() => { unpublishBtn.textContent = "Unpublish"; confirmTimer = null; }, 4000);
+      return;
+    }
+    clearTimeout(confirmTimer);
+    confirmTimer = null;
+    say(postDlg, "Unpublishing…");
+    try {
+      const next = posts.filter((p) => p.slug !== editing.slug);
+      await putFile(POSTS, toBase64(JSON.stringify(next, null, 2) + "\n"), `Unpublish post: ${editing.title}`);
+      posts = next;
+      renderPostList();
+      postDlg.close();
+      location.hash = "writing";
+    } catch (err) {
+      fail(postDlg, err);
+    }
+  });
+
+    /* ---------- Writing (blog) ---------- */
+  const TYPES = { research: "Research paper", thoughts: "Thoughts on AI" };
+  const POSTS = "posts/index.json";
+  const listView = $("[data-post-list-view]");
+  const postView = $("[data-post-view]");
+  const postList = $("[data-post-list]");
+  const search = $("[data-post-search]");
+  const bodyCache = {}; // post text you've just saved, shown before GitHub Pages catches up
+  let posts = [];
+  let filter = "all";
+  let current = null;
+
+  // Dates like "2026-12-20" are read as midnight UTC, which is the previous day in
+  // the Americas. Adding midday keeps the date the same everywhere.
+  const fmtDay = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
+
+  if (S.learning && S.learning.length) {
+    const learning = $("[data-learning]");
+    learning.append(el("span", { text: "Currently learning" }), ...S.learning.map((t) => el("span", { class: "learning-topic", text: t })));
+    learning.hidden = false;
+  }
+
+  function renderPostList() {
+    const q = search.value.trim().toLowerCase();
+    const shown = posts
+      .filter((p) => filter === "all" || p.type === filter)
+      .filter((p) => !q || [p.title, p.summary, ...(p.tags || [])].join(" ").toLowerCase().includes(q));
+    if (!posts.length) return postList.replaceChildren(el("li", { class: "empty", text: "No posts yet. The first one is on its way." }));
+    if (!shown.length) return postList.replaceChildren(el("li", { class: "empty", text: "No posts match. Try another word or filter." }));
+    postList.replaceChildren(
+      ...shown.map((p) =>
+        el("li", { class: `post-card ${p.type}` },
+          el("a", { href: `#post-${p.slug}` },
+            el("p", { class: "post-meta" }, el("span", { class: "type", text: TYPES[p.type] || p.type }), el("time", { datetime: p.date, text: fmtDay(p.date) })),
+            el("h3", { text: p.title }),
+            el("p", { class: "summary", text: p.summary }),
+            el("ul", { class: "tags" }, (p.tags || []).map((t) => el("li", { text: t })))
+          )
+        )
+      )
+    );
+  }
+
+  $$("[data-filter]").forEach((chip) =>
+    chip.addEventListener("click", () => {
+      filter = chip.dataset.filter;
+      $$("[data-filter]").forEach((c) => c.setAttribute("aria-pressed", c === chip));
+      renderPostList();
+    })
+
+  );
+  search.addEventListener("input", renderPostList);
+
+    async function openPost(slug) {
+    const p = posts.find((x) => x.slug === slug);
+    if (!p) return;
+    current = p;
+    listView.hidden = true;
+    postView.hidden = false;
+    $("[data-post-title]").textContent = p.title;
+    $("[data-post-tags]").replaceChildren(...(p.tags || []).map((t) => el("li", { text: t })));
+    const pdf = $("[data-post-pdf]");
+    pdf.hidden = !p.pdf;
+    if (p.pdf) pdf.href = p.pdf;
+    const meta = $("[data-post-meta]");
+    meta.replaceChildren(el("span", { class: "type", text: TYPES[p.type] || p.type }), el("time", { datetime: p.date, text: fmtDay(p.date) }));
+    document.title = `${p.title} · ${S.name}`;
+    $("#writing").scrollIntoView();
+    $("[data-post-title]").focus({ preventScroll: true });
+
+    const body = $("[data-post-body]");
+    body.replaceChildren(el("p", { class: "hint", text: "Loading…" }));
+    try {
+      let text = bodyCache[slug];
+      if (text == null) {
+        const res = await fetch(`posts/${slug}.md`, { cache: "no-store" });
+        if (!res.ok) throw new Error(res.status);
+        text = await res.text();
+      }
+      if (current !== p) return; // the reader moved on while this loaded
+      body.replaceChildren(renderMarkdown(text));
+      const minutes = Math.max(1, Math.round(text.split(/\s+/).length / 220));
+      meta.append(el("span", { text: `${minutes} min read` }));
+    } catch {
+      body.replaceChildren(el("p", { class: "empty", text: "This post couldn't load. Refresh the page to try again." }));
+    }
+    loadComments(p);
+  }
+
+  function closePost() {
+    current = null;
+    postView.hidden = true;
+    listView.hidden = false;
+    $("[data-comments]").replaceChildren();
+    document.title = `${S.name} · Portfolio`;
+  }
+
+  // Each post has its own address (#post-its-slug) so it can be shared and bookmarked.
+  function route() {
+    const m = location.hash.match(/^#post-([a-z0-9-]+)$/);
+    if (m) openPost(m[1]);
+    else if (current) closePost();
+    applyOwnerMode();
+  }
+  addEventListener("hashchange", route);
+  $("[data-post-back]").addEventListener("click", () => (location.hash = "writing"));
+
+    $("[data-post-share]").addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    const url = `${location.origin}${location.pathname}#post-${current.slug}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      btn.textContent = "Link copied";
+    } catch {
+      btn.textContent = "Copy the address bar instead";
+    }
+    setTimeout(() => (btn.textContent = "Copy link"), 2500);
+  });
+
+  // Comments and reactions use giscus, which stores them in GitHub Discussions.
+  function loadComments(p) {
+    const box = $("[data-comments]");
+    box.replaceChildren();
+    const c = S.comments || {};
+    if (!c.repoId || !c.categoryId) return;
+    box.append(el("h4", { text: "Discussion" }), el("p", { class: "hint", text: "React or leave a comment with your GitHub account." }));
+    const script = document.createElement("script");
+    const attrs = {
+      src: "https://giscus.app/client.js", "data-repo": c.repo, "data-repo-id": c.repoId,
+      "data-category": c.category, "data-category-id": c.categoryId,
+      "data-mapping": "specific", "data-term": p.slug, "data-reactions-enabled": "1",
+      "data-input-position": "top", "data-theme": "transparent_dark", "data-lang": "en",
+      "data-loading": "lazy", crossorigin: "anonymous",
+    };
+    Object.entries(attrs).forEach(([k, v]) => script.setAttribute(k, v));
+    script.async = true;
+    box.append(script);
+  }
+
+  (async () => {
+    try {
+      const res = await fetch(POSTS, { cache: "no-store" });
+      if (!res.ok) throw new Error(res.status);
+      posts = await res.json();
+    } catch {
+      posts = [];
+    }
+    renderPostList();
+    route();
   })();
 })();
