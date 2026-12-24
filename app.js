@@ -211,6 +211,155 @@ const $ = (sel, root = document) => root.querySelector(sel)
     );
   }
 
+    /* ---------- Owner tools (shared by every editor) ----------
+     Anyone can open an editor, but only a GitHub token belonging to the repo
+     owner can save. GitHub checks the token on every save, so the lock is
+     enforced by GitHub, not by this page. */
+  const R = S.repo;
+  const TOKEN_KEY = "owner-token";
+  const signinDlg = $("[data-signin-dialog]");
+  const tokenInput = $("#gh-token");
+  let afterUnlock = null; // what to open once you've signed in
+
+  const getToken = () => sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY);
+  const forgetToken = () => { sessionStorage.removeItem(TOKEN_KEY); localStorage.removeItem(TOKEN_KEY); };
+  const say = (dlg, msg, kind = "") => {
+    const status = $(".editor-status", dlg);
+    status.textContent = msg;
+    status.className = `editor-status ${kind}`;
+  };
+  const fail = (dlg, err) => say(dlg, err instanceof TypeError ? "Couldn't reach GitHub. Check your connection and try again." : err.message, "error");
+  const gh = (path, opts = {}) =>
+    fetch(`https://api.github.com${path}`, {
+      ...opts,
+      headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${getToken()}` },
+    });
+
+  // GitHub wants file contents in base64. These handle any text (emoji, accents) and binary files like PDFs.
+  const bytesToBase64 = (bytes) => {
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  };
+  const toBase64 = (text) => bytesToBase64(new TextEncoder().encode(text));
+
+    const contentsUrl = (path) => `/repos/${R.owner}/${R.name}/contents/${path.split("/").map(encodeURIComponent).join("/")}`;
+  const explain = (status) =>
+    ({
+      401: "GitHub says the token is no longer valid. Sign out and unlock again.",
+      403: `This token can't write to ${R.owner}/${R.name}. Give it Contents: read and write on that repo.`,
+      404: `This token can't write to ${R.owner}/${R.name}. Give it Contents: read and write on that repo.`,
+      409: "This file changed somewhere else. Reload the page and try again.",
+      422: "GitHub rejected the file. If it's a PDF, check it's under 20 MB.",
+    })[status] || `GitHub didn't accept the save (error ${status}). Try again in a moment.`;
+
+  // Create or update one file in the repo. GitHub needs the current version's sha
+  // to update a file, which also stops two saves silently overwriting each other.
+  async function putFile(path, base64, message) {
+    const existing = await gh(`${contentsUrl(path)}?ref=${encodeURIComponent(R.branch)}`);
+    const sha = existing.ok ? (await existing.json()).sha : undefined;
+    const res = await gh(contentsUrl(path), {
+      method: "PUT",
+      body: JSON.stringify({ message, content: base64, branch: R.branch, sha }),
+    });
+    if (!res.ok) throw new Error(explain(res.status));
+  }
+
+  // Owner mode shows the edit buttons. It turns on at #edit, or once you've unlocked on this device.
+  function applyOwnerMode() {
+    const on = /^#edit(-shelf)?$/.test(location.hash) || Boolean(getToken());
+    $$("[data-owner-only]").forEach((n) => (n.hidden = !on));
+  }
+
+  function requireOwner(next) {
+    if (getToken()) return next();
+    afterUnlock = next;
+    say(signinDlg, "");
+    signinDlg.showModal();
+  }
+
+    $$("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
+  $("[data-signout]").addEventListener("click", () => {
+    forgetToken();
+    if (/^#edit/.test(location.hash)) location.hash = "top";
+    applyOwnerMode();
+  });
+
+  $("[data-unlock]").addEventListener("click", async () => {
+    const token = tokenInput.value.trim();
+    if (!token) return say(signinDlg, "Paste your GitHub token first.", "error");
+    ($("#gh-remember").checked ? localStorage : sessionStorage).setItem(TOKEN_KEY, token);
+    say(signinDlg, "Checking with GitHub…");
+    try {
+      const res = await gh("/user");
+      if (!res.ok) throw new Error("That token didn't work. Check it was copied fully and hasn't expired.");
+      const me = await res.json();
+      if (me.login.toLowerCase() !== R.owner.toLowerCase()) throw new Error("That token belongs to a different GitHub account, so it can't edit this site.");
+      tokenInput.value = "";
+      $("[data-owner-label]").textContent = `Editing as ${me.login}`;
+      signinDlg.close();
+      applyOwnerMode();
+      if (afterUnlock) afterUnlock();
+      afterUnlock = null;
+    } catch (err) {
+      forgetToken();
+      fail(signinDlg, err);
+    }
+  });
+
+    /* ---------- Shelf editor ---------- */
+  const shelfDlg = $("[data-shelf-dialog]");
+  const editList = $("[data-edit-list]");
+
+  function field(label, input, cls = "") {
+    const id = `f-${Math.random().toString(36).slice(2, 8)}`;
+    input.id = id;
+    return el("div", { class: `field ${cls}` }, el("label", { for: id, text: label }), input);
+  }
+
+  function addRow(b = { title: "", author: "", progress: 0, note: "" }) {
+    const li = el("li", { class: "edit-book" },
+      field("Title", el("input", { name: "title", value: b.title, maxlength: "120" })),
+      field("Author", el("input", { name: "author", value: b.author, maxlength: "120" })),
+      field("% read", el("input", { name: "progress", type: "number", min: "0", max: "100", step: "1", value: b.progress })),
+      field("Note (optional)", el("input", { name: "note", value: b.note || "", maxlength: "200" }), "wide")
+    );
+    const remove = el("button", { class: "link-btn remove", type: "button", text: "Remove" });
+    remove.addEventListener("click", () => li.remove());
+    li.append(remove);
+    editList.append(li);
+    return li;
+  }
+
+  $("[data-edit-shelf]").addEventListener("click", () =>
+    requireOwner(() => {
+      say(shelfDlg, "");
+      editList.replaceChildren();
+      books.forEach((b) => addRow(b));
+      shelfDlg.showModal();
+    })
+  );
+  $("[data-add-book]").addEventListener("click", () => addRow().querySelector("input").focus());
+
+  $("[data-save-shelf]").addEventListener("click", async () => {
+    const next = $$(".edit-book", editList).map((li) => ({
+      title: li.querySelector("[name=title]").value.trim(),
+      author: li.querySelector("[name=author]").value.trim(),
+      progress: Math.max(0, Math.min(100, Math.round(Number(li.querySelector("[name=progress]").value) || 0))),
+      note: li.querySelector("[name=note]").value.trim(),
+    }));
+    if (next.some((b) => !b.title)) return say(shelfDlg, "Every book needs a title. Remove empty rows or fill them in.", "error");
+    say(shelfDlg, "Saving to GitHub…");
+    try {
+      await putFile(R.booksPath, toBase64(JSON.stringify(next, null, 2) + "\n"), "Update bookshelf");
+      books = next;
+      renderBooks();
+      say(shelfDlg, "Saved. The shelf is updated here now; everyone else sees it within a few minutes.", "ok");
+    } catch (err) {
+      fail(shelfDlg, err);
+    }
+  });
+  
   (async () => {
     try {
       const res = await fetch(S.repo.booksPath, { cache: "no-store" });
