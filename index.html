@@ -31,10 +31,11 @@
         Menu
       </button>
       <nav id="nav" class="nav">
+        <a href="#about">About</a>
         <a href="#projects">Projects</a>
         <a href="#writing">Writing</a>
         <a href="#code">Code</a>
-        <a href="#certification">Certification</a>
+        <a href="#certifications">Certifications</a>
         <a href="#reading">Reading</a>
         <a href="#reviews">Reviews</a>
       </nav>
@@ -51,7 +52,6 @@
           <p class="hello">Welcome I'm,</p>
           <h1 class="glow" data-name>Melissa</h1>
           <p class="tagline" data-tagline></p>
-          <p class="about" data-about></p>
           <div class="socials">
             <a class="btn btn-solid" data-github target="_blank" rel="noopener">
               <svg aria-hidden="true" viewBox="0 0 16 16">
@@ -72,10 +72,24 @@
             </a>
             <a class="btn btn-ghost" data-email hidden>Email me</a>
           </div>
+          <p class="email-note" data-email-note aria-live="polite" hidden></p>
         </div>
         <figure class="portrait" data-portrait hidden>
           <img data-photo alt="" width="800" height="800" />
         </figure>
+      </section>
+
+      <section class="section" id="about" aria-labelledby="about-h">
+        <div class="section-head">
+          <h2 id="about-h">About me</h2>
+        </div>
+        <div class="about-split">
+          <div class="about-story" data-about></div>
+          <aside class="about-facts" aria-label="Quick facts">
+            <h3>Fun facts</h3>
+            <dl data-facts></dl>
+          </aside>
+        </div>
       </section>
 
       <section class="section" id="projects" aria-labelledby="projects-h">
@@ -111,6 +125,7 @@
           role="tablist"
           aria-label="Choose a project"
         ></div>
+        <p class="learning" data-learning hidden></p>
       </section>
 
       <section class="section" id="writing" aria-labelledby="writing-h">
@@ -128,7 +143,6 @@
         </div>
 
         <div data-post-list-view>
-          <p class="learning" data-learning hidden></p>
           <div class="post-tools">
             <div class="filters" role="group" aria-label="Show posts of type">
               <button
@@ -211,11 +225,11 @@
 
       <section
         class="section"
-        id="certification"
-        aria-labelledby="certification-h"
+        id="certifications"
+        aria-labelledby="certifications-h"
       >
         <div class="section-head">
-          <h2 id="certification-h">Certification</h2>
+          <h2 id="certifications-h">Certifications</h2>
         </div>
         <ul class="cert-list" data-certs></ul>
       </section>
@@ -233,7 +247,18 @@
             Edit shelf
           </button>
         </div>
-        <ul class="shelf" data-books></ul>
+        <div class="reading-split">
+          <div>
+            <h3 class="shelf-h">Currently reading</h3>
+            <ul class="shelf" data-books></ul>
+          </div>
+          <aside class="finished" aria-labelledby="finished-h">
+            <h3 class="shelf-h" id="finished-h">
+              Finished <span class="count" data-finished-count></span>
+            </h3>
+            <ul class="bookcase" data-finished></ul>
+          </aside>
+        </div>
       </section>
 
       <section class="section" id="reviews" aria-labelledby="reviews-h">
@@ -297,7 +322,11 @@
               maxlength="600"
               required
             ></textarea>
+            <!-- Spam trap: hidden from people, bots fill it in and Formspree drops those. -->
+            <input class="sr" type="text" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true" />
+            <p class="hint">Reviews are read and approved before they appear here.</p>
             <p class="form-error" data-form-error role="alert"></p>
+            <p class="form-ok" data-form-ok role="status" hidden></p>
             <button class="btn btn-solid" type="submit">Post review</button>
           </form>
           <ul class="review-list" data-reviews aria-live="polite"></ul>
@@ -359,6 +388,11 @@
               </svg>
             </button>
           </div>
+          <p class="hint">
+            Set a book to 100% and it moves to your Finished bookcase. Use
+            Find cover to get the cover automatically, or upload your own
+            image.
+          </p>
           <ul class="edit-list" data-edit-list></ul>
           <button class="btn btn-ghost" type="button" data-add-book>
             Add a book

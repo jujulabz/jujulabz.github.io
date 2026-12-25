@@ -17,7 +17,11 @@ const $ = (sel, root = document) => root.querySelector(sel)
   /* ---------- Basic content ---------- */
   $$("[data-name]").forEach((n) => (n.textContent = S.name));
   $("[data-tagline]").textContent = S.tagline || "";
-  $("[data-about]").textContent = S.about || "";
+  const aboutBox = $("[data-about]");
+  [].concat(S.about || []).forEach((para) => aboutBox.append(el("p", { text: para })));
+  const facts = $("[data-facts]");
+  (S.facts || []).forEach((f) => facts.append(el("div", { class: "fact" }, el("dt", { text: f.label }), el("dd", { text: f.value }))));
+  if (!facts.children.length) $(".about-facts").hidden = true;
   $("[data-year]").textContent = new Date().getFullYear();
   document.title = `${S.name} · Portfolio`;
   const certList = $("[data-certs]");
@@ -45,8 +49,20 @@ const $ = (sel, root = document) => root.querySelector(sel)
   }
   if (S.links.email) {
     const m = $("[data-email]");
+    const note = $("[data-email-note]");
     m.href = `mailto:${S.links.email}`;
     m.hidden = false;
+    // mailto: does nothing when no desktop mail app is set up (common with webmail),
+    // so also copy the address and show it on screen.
+    m.addEventListener("click", () => {
+      note.textContent = `${S.links.email}`;
+      note.hidden = false;
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(S.links.email)
+          .then(() => (note.textContent = `Copied to clipboard: ${S.links.email}`))
+          .catch(() => {});
+      }
+    });
   }
 
     /* ---------- Mobile menu + active nav ---------- */
@@ -201,24 +217,54 @@ const $ = (sel, root = document) => root.querySelector(sel)
     /* ---------- Reading shelf ---------- */
   const spineColors = ["#39ff88", "#2a2e32", "#9aa3a9", "#1f9c55", "#4a5157"];
   const shelf = $("[data-books]");
+  const bookcase = $("[data-finished]");
   let books = [];
 
+  const isDone = (b) => (Number(b.progress) || 0) >= 100;
+
+  // A coloured spine with the first letter: shown when a book has no cover, or its cover fails to load.
+  function spine(b, i) {
+    const c = spineColors[i % spineColors.length];
+    const light = ["#39ff88", "#9aa3a9"].includes(c);
+    return el("div", { class: "spine", style: `--c:${c};color:${light ? "#141618" : "#e3e8e6"}`, "aria-hidden": "true", text: (b.title || "?")[0] });
+  }
+
+  // The book's cover image, falling back to a spine. `alt` is empty where the title is already printed beside it.
+  function coverOf(b, i, alt = "") {
+    if (!b.cover) return spine(b, i);
+    const img = el("img", { class: "cover", src: b.cover, alt, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" });
+    img.addEventListener("error", () => img.replaceWith(spine(b, i)), { once: true });
+    return img;
+  }
+
   function renderBooks() {
-    if (!books.length) return shelf.replaceChildren(el("li", { class: "empty", text: "Nothing on the nightstand right now." }));
+    const reading = books.filter((b) => !isDone(b));
+    const done = books.filter(isDone).sort((a, b) => (b.finished || "").localeCompare(a.finished || ""));
+
+    $("[data-finished-count]").textContent = done.length ? `(${done.length})` : "";
+    bookcase.replaceChildren(
+      ...(done.length
+        ? done.map((b, i) => {
+            const label = b.author ? `${b.title} by ${b.author}` : b.title;
+            const when = b.finished ? `, finished ${new Date(b.finished + "T00:00").toLocaleDateString(undefined, { month: "short", year: "numeric" })}` : "";
+            return el("li", { title: label + when }, coverOf(b, i, label));
+          })
+        : [el("li", { class: "empty", text: "Finished books will line up here." })])
+    );
+
+    if (!reading.length) return shelf.replaceChildren(el("li", { class: "empty", text: "Nothing on the nightstand right now." }));
     shelf.replaceChildren(
-      ...books.map((b, i) => {
+      ...reading.map((b, i) => {
         const pct = Math.max(0, Math.min(100, Number(b.progress) || 0));
-        const c = spineColors[i % spineColors.length];
-        const light = ["#39ff88", "#9aa3a9"].includes(c);
         return el("li", { class: "book" },
-          el("div", { class: "spine", style: `--c:${c};color:${light ? "#141618" : "#e3e8e6"}`, "aria-hidden": "true", text: (b.title || "?")[0] }),
+          el("div", { class: "book-art", "aria-hidden": "true" }, coverOf(b, i)),
           el("div", {},
             el("h3", { text: b.title }),
             el("p", { class: "by", text: b.author }),
             el("div", { class: "progress", role: "progressbar", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100, "aria-label": `Progress on ${b.title}` },
               el("span", { style: `width:${pct}%` })
             ),
-            el("div", { class: "pct", text: pct >= 100 ? "Finished" : `${pct}% read` }),
+            el("div", { class: "pct", text: `${pct}% read` }),
             b.note ? el("p", { class: "note", text: b.note }) : null
           )
         );
@@ -335,13 +381,85 @@ const $ = (sel, root = document) => root.querySelector(sel)
     return el("div", { class: `field ${cls}` }, el("label", { for: id, text: label }), input);
   }
 
-  function addRow(b = { title: "", author: "", progress: 0, note: "" }) {
+  // A cover is either a web address (https://…) or a file in this repo (images/covers/…).
+  const okCover = (v) => !v || /^https:\/\//i.test(v) || /^[\w][\w./-]*$/.test(v);
+
+  // Look the book up on Open Library (free, no key) and return its cover address, or null.
+  async function findCover(title, author) {
+    const q = new URLSearchParams({ title, limit: "5", fields: "cover_i" });
+    if (author) q.set("author", author);
+    const res = await fetch(`https://openlibrary.org/search.json?${q}`);
+    if (!res.ok) throw new Error("Open Library didn't answer. Try again in a moment, or upload a cover.");
+    const hit = ((await res.json()).docs || []).find((d) => d.cover_i);
+    return hit ? `https://covers.openlibrary.org/b/id/${hit.cover_i}-M.jpg` : null;
+  }
+
+  function addRow(b = { title: "", author: "", progress: 0, note: "", cover: "" }) {
+    const coverInput = el("input", { name: "cover", value: b.cover || "", maxlength: "300", placeholder: "https://… or images/covers/…", spellcheck: "false" });
+    const preview = el("img", { class: "cover-preview", alt: "", hidden: "" });
+    const showPreview = (src = coverInput.value.trim()) => {
+      preview.hidden = !src || !okCover(src);
+      if (!preview.hidden) preview.src = src;
+    };
+    preview.addEventListener("error", () => (preview.hidden = true));
+    coverInput.addEventListener("input", () => showPreview());
+
+    const findBtn = el("button", { class: "link-btn", type: "button", text: "Find cover" });
+    const uploadBtn = el("button", { class: "link-btn", type: "button", text: "Upload image" });
+    const fileInput = el("input", { type: "file", accept: "image/jpeg,image/png,image/webp", hidden: "" });
+
     const li = el("li", { class: "edit-book" },
       field("Title", el("input", { name: "title", value: b.title, maxlength: "120" })),
       field("Author", el("input", { name: "author", value: b.author, maxlength: "120" })),
       field("% read", el("input", { name: "progress", type: "number", min: "0", max: "100", step: "1", value: b.progress })),
-      field("Note (optional)", el("input", { name: "note", value: b.note || "", maxlength: "200" }), "wide")
+      field("Note (optional)", el("input", { name: "note", value: b.note || "", maxlength: "200" }), "wide"),
+      el("div", { class: "cover-row wide" },
+        preview,
+        el("div", { class: "cover-fields" },
+          field("Cover image (optional)", coverInput),
+          el("div", { class: "cover-actions" }, findBtn, uploadBtn, fileInput)
+        )
+      )
     );
+    if (b.finished) li.dataset.finished = b.finished;
+    showPreview();
+
+    findBtn.addEventListener("click", async () => {
+      const title = li.querySelector("[name=title]").value.trim();
+      if (!title) return say(shelfDlg, "Type the book's title first, then Find cover.", "error");
+      say(shelfDlg, `Looking up "${title}"…`);
+      try {
+        const url = await findCover(title, li.querySelector("[name=author]").value.trim());
+        if (!url) return say(shelfDlg, `No cover found for "${title}". Check the spelling, or upload one.`, "error");
+        coverInput.value = url;
+        showPreview();
+        say(shelfDlg, "Cover found. Save shelf to keep it.", "ok");
+      } catch (err) {
+        fail(shelfDlg, err);
+      }
+    });
+
+    uploadBtn.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files[0];
+      fileInput.value = "";
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) return say(shelfDlg, "That image is over 2 MB. A cover only needs to be about 400 pixels wide, so shrink it and try again.", "error");
+      const ext = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" })[file.type];
+      if (!ext) return say(shelfDlg, "Covers need to be JPG, PNG or WebP images.", "error");
+      const title = li.querySelector("[name=title]").value.trim() || "book";
+      const path = `images/covers/${slugify(title) || "book"}-${Date.now().toString(36)}.${ext}`;
+      say(shelfDlg, "Uploading cover to GitHub…");
+      try {
+        await putFile(path, bytesToBase64(new Uint8Array(await file.arrayBuffer())), `Add cover: ${title}`);
+        coverInput.value = path;
+        showPreview(URL.createObjectURL(file)); // the live site needs a minute to publish the new file
+        say(shelfDlg, "Cover uploaded. Save shelf to attach it to this book.", "ok");
+      } catch (err) {
+        fail(shelfDlg, err);
+      }
+    });
+
     const remove = el("button", { class: "link-btn remove", type: "button", text: "Remove" });
     remove.addEventListener("click", () => li.remove());
     li.append(remove);
@@ -360,13 +478,22 @@ const $ = (sel, root = document) => root.querySelector(sel)
   $("[data-add-book]").addEventListener("click", () => addRow().querySelector("input").focus());
 
   $("[data-save-shelf]").addEventListener("click", async () => {
-    const next = $$(".edit-book", editList).map((li) => ({
-      title: li.querySelector("[name=title]").value.trim(),
-      author: li.querySelector("[name=author]").value.trim(),
-      progress: Math.max(0, Math.min(100, Math.round(Number(li.querySelector("[name=progress]").value) || 0))),
-      note: li.querySelector("[name=note]").value.trim(),
-    }));
+    const today = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in your time zone
+    const next = $$(".edit-book", editList).map((li) => {
+      const b = {
+        title: li.querySelector("[name=title]").value.trim(),
+        author: li.querySelector("[name=author]").value.trim(),
+        progress: Math.max(0, Math.min(100, Math.round(Number(li.querySelector("[name=progress]").value) || 0))),
+        note: li.querySelector("[name=note]").value.trim(),
+      };
+      const cover = li.querySelector("[name=cover]").value.trim();
+      if (cover) b.cover = cover;
+      // Remember the day a book was first saved at 100%, so the bookcase shows newest finishes first.
+      if (b.progress >= 100) b.finished = li.dataset.finished || today;
+      return b;
+    });
     if (next.some((b) => !b.title)) return say(shelfDlg, "Every book needs a title. Remove empty rows or fill them in.", "error");
+    if (next.some((b) => !okCover(b.cover))) return say(shelfDlg, "A cover must be a web address starting with https:// or a file path like images/covers/book.jpg.", "error");
     say(shelfDlg, "Saving to GitHub…");
     try {
       await putFile(R.booksPath, toBase64(JSON.stringify(next, null, 2) + "\n"), "Update bookshelf");
@@ -386,6 +513,7 @@ const $ = (sel, root = document) => root.querySelector(sel)
       renderBooks();
     } catch {
       shelf.replaceChildren(el("li", { class: "empty", text: "The bookshelf couldn't load. Open the site through a web server (like Live Server), not straight from the file." }));
+      bookcase.replaceChildren();
     }
   })();
 
@@ -791,6 +919,68 @@ const $ = (sel, root = document) => root.querySelector(sel)
         document.body.append(s);
       }
     }
+  }
+
+  /* ---------- Reviews (approved by hand in content.js) ---------- */
+  {
+    const R = S.reviews || {};
+    const approved = (R.approved || []).filter((r) => r && r.name && r.message);
+    const list = $("[data-reviews]");
+    const stars = (n) => "★".repeat(n) + "☆".repeat(5 - n);
+    const clampRating = (n) => Math.min(5, Math.max(1, Math.round(Number(n) || 0)));
+
+    if (approved.length) {
+      approved.forEach((r) => {
+        const rating = r.rating ? clampRating(r.rating) : 0;
+        const who = [r.name, r.role, r.date].filter(Boolean).join(" · ");
+        list.append(el("li", { class: "review" },
+          rating ? el("p", { class: "rating", "aria-label": `${rating} out of 5 stars`, text: stars(rating) }) : null,
+          el("blockquote", { text: `“${r.message}”` }),
+          el("p", { class: "who", text: `— ${who}` })
+        ));
+      });
+      const rated = approved.filter((r) => r.rating);
+      if (rated.length) {
+        const avg = rated.reduce((s, r) => s + clampRating(r.rating), 0) / rated.length;
+        $("[data-avg]").replaceChildren(
+          el("strong", { text: avg.toFixed(1) }),
+          ` / 5 from ${rated.length} review${rated.length === 1 ? "" : "s"}`
+        );
+      }
+    } else {
+      list.append(el("li", { class: "review-empty", text: "No reviews yet. Be the first!" }));
+    }
+
+    const form = $("[data-review-form]");
+    const err = $("[data-form-error]");
+    const ok = $("[data-form-ok]");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      err.textContent = "";
+      ok.hidden = true;
+      const data = new FormData(form);
+      if (!String(data.get("name") || "").trim()) return (err.textContent = "Please add your name.");
+      if (!data.get("rating")) return (err.textContent = "Please pick a star rating.");
+      if (!String(data.get("message") || "").trim()) return (err.textContent = "Please write a short review.");
+      if (!R.formEndpoint) return (err.textContent = "Reviews aren't open yet. Please check back soon.");
+
+      data.append("_subject", `New portfolio review from ${data.get("name")}`);
+      const btn = form.querySelector("[type=submit]");
+      btn.disabled = true;
+      btn.textContent = "Sending…";
+      try {
+        const res = await fetch(R.formEndpoint, { method: "POST", body: data, headers: { Accept: "application/json" } });
+        if (!res.ok) throw new Error(res.status);
+        form.reset();
+        ok.textContent = "Thanks! Your review was sent and will appear here once it's approved.";
+        ok.hidden = false;
+      } catch {
+        err.textContent = "Sorry, that didn't send. Please try again in a moment.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Post review";
+      }
+    });
   }
 
   (async () => {
