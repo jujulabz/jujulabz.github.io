@@ -10,7 +10,7 @@
     "title": "Animal Farm",
     "author": "George Orwell",
     "progress": 100,
-    "note": "",
+    "note": "An analysis on how systems of power are developed through corruption and how second class citizens are systematically conditioned to accept their oppression.",
     "cover": "https://covers.openlibrary.org/b/id/11261770-M.jpg",
     "finished": "2026-12-25"
   }
