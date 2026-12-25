@@ -256,6 +256,7 @@ h3 { font-size: var(--step-1); font-weight: 600; }
 .post-body hr { border: 0; border-top: 1px solid var(--slate); margin: 2rem 0; }
 .comments { margin-top: 3rem; }
 .comments h4 { font-family: var(--display); font-size: var(--step-1); }
+.comments .disqus { margin-bottom: 2.5rem; }
 .hint { color: var(--smoke); font-size: var(--step--1); margin: .25rem 0 1rem; }
 
 /* Certifications */
@@ -349,3 +350,12 @@ h3 { font-size: var(--step-1); font-weight: 600; }
   .trace path { stroke-dashoffset: 0; }
   html { scroll-behavior: auto; }
 }
+
+/* ---------- Certifications ---------- */
+.cert-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.25rem; }
+.cert { display: flex; align-items: center; gap: 1.25rem; }
+.cert-badge { width: 96px; height: 96px; object-fit: contain; flex-shrink: 0; }
+.cert-name { margin: 0 0 .25rem; font-size: var(--step-1); }
+.cert-name a { color: var(--mist); text-decoration: underline; text-decoration-color: var(--neon-dim); text-underline-offset: .2em; }
+.cert-name a:hover, .cert-name a:focus-visible { color: var(--neon); }
+.cert-meta { margin: 0; color: var(--smoke); font-size: var(--step--1); }

@@ -44,8 +44,12 @@ window.SITE = {
   comments: {
     repo: "jujulabz/jujulabz.github.io",
     repoId: "R_kgDOWeLatQ",
-    category: "Comments",
+    category: "Blog Comments",
     categoryId: "DIC_kwDOWeLatc4DOTG2"
+  },
+  // Disqus: paste your site's shortname from disqus.com/admin (Settings → General).
+  disqus: {
+    shortname: "https-jujulabz-github-io"
   },
   certifications: [
     {
@@ -54,7 +58,7 @@ window.SITE = {
       issued: "12/14/2025",
       expires: "12/14/2028",
       url: "https://www.credly.com/badges/f1cd0924-9391-4151-a7de-b5adda30341e/public_url",
-      badge: ""
+      badge: "images/aws-certified-cloud-practitioner.png"
     }
   ],
   repo: {

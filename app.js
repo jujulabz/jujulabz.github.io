@@ -20,6 +20,21 @@ const $ = (sel, root = document) => root.querySelector(sel)
   $("[data-about]").textContent = S.about || "";
   $("[data-year]").textContent = new Date().getFullYear();
   document.title = `${S.name} · Portfolio`;
+  const certList = $("[data-certs]");
+  if (certList) {
+    (S.certifications || []).forEach((c) => {
+      const link = (kids) => c.url ? el("a", { href: c.url, target: "_blank", rel: "noopener" }, kids) : kids;
+      const dates = [c.issued && `Issued ${c.issued}`, c.expires && `Expires ${c.expires}`].filter(Boolean).join(" · ");
+      certList.append(el("li", { class: "cert" },
+        c.badge ? link(el("img", { class: "cert-badge", src: c.badge, alt: `${c.name} badge`, loading: "lazy" })) : null,
+        el("div", { class: "cert-info" },
+          el("h3", { class: "cert-name" }, link(c.name)),
+          c.issuer ? el("p", { class: "cert-meta", text: c.issuer }) : null,
+          dates ? el("p", { class: "cert-meta", text: dates }) : null
+        )
+      ));
+    });
+  }
   $$("[data-github]").forEach((a) => (a.href = S.links.github));
   $$("[data-linkedin]").forEach((a) => (a.href = S.links.linkedin));
   if (S.photo) {
@@ -408,7 +423,8 @@ const $ = (sel, root = document) => root.querySelector(sel)
     pe("summary").value = post ? post.summary : "";
     pe("body").value = "";
     pe("pdf").value = "";
-    $("[data-pdf-current]").textContent = post && post.pdf ? `Attached now: ${post.pdf}. Choose a file to replace it.` : "";
+    const attached = post && paperOf(post);
+    $("[data-pdf-current]").textContent = attached ? `Attached now: ${attached}. Choose a file to replace it.` : "";
     unpublishBtn.hidden = !post;
     unpublishBtn.textContent = "Unpublish";
     showPreview(false);
@@ -424,6 +440,84 @@ const $ = (sel, root = document) => root.querySelector(sel)
     pe("title").focus();
   }
 
+  /* Word (.docx) import. The converter (mammoth.js) is only downloaded the first
+     time you pick a Word file, and the integrity hash makes the browser refuse it
+     if the CDN ever serves anything other than this exact version. */
+  const MAMMOTH = {
+    src: "https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js",
+    integrity: "sha384-/cXAMbzovUIKbBERjPmR3SnPTh8siWr5lsvFYj1Uq4XP0yaJUZJmsh0YXyGv5P0y",
+  };
+  let mammothLoading = null;
+  const loadMammoth = () =>
+    (mammothLoading ||= new Promise((resolve, reject) => {
+      const s = el("script", { src: MAMMOTH.src, integrity: MAMMOTH.integrity, crossorigin: "anonymous" });
+      s.onload = () => resolve(window.mammoth);
+      s.onerror = () => { mammothLoading = null; reject(new Error("Couldn't load the Word converter. Check your connection and pick the file again.")); };
+      document.head.append(s);
+    }));
+
+  const isDocx = (file) => /\.docx$/i.test(file.name);
+
+  // Turn the converter's HTML into the Markdown this site renders. DOMParser builds
+  // an inert document (nothing in it runs), and only text and links are kept.
+  // Images are left out: they'd be embedded in the post file and make it huge.
+  function htmlToMarkdown(html) {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    // "** bold **" doesn't render, so spaces Word left inside the bold go outside the marks.
+    const mark = (text, m) => text.replace(/^(\s*)(.*?)(\s*)$/s, `$1${m}$2${m}$3`);
+    const inlineMd = (n) =>
+      [...n.childNodes].map((c) => {
+        if (c.nodeType === Node.TEXT_NODE) return c.textContent.replace(/\s+/g, " ");
+        if (c.nodeType !== Node.ELEMENT_NODE) return "";
+        const inner = inlineMd(c);
+        const tag = c.tagName.toLowerCase();
+        if (!inner.trim()) return tag === "br" ? " " : "";
+        if (tag === "strong" || tag === "b") return mark(inner, "**");
+        if (tag === "em" || tag === "i") return mark(inner, "*");
+        if (tag === "a" && /^(https?:|mailto:)/i.test(c.getAttribute("href") || "")) return `[${inner.trim()}](${c.getAttribute("href").replace(/[()\s]/g, encodeURIComponent)})`;
+        return inner;
+      }).join("");
+    const blocks = [];
+    const walk = (parent) => {
+      for (const n of parent.children) {
+        const tag = n.tagName.toLowerCase();
+        const text = () => inlineMd(n).trim();
+        if (/^h[1-6]$/.test(tag)) { if (text()) blocks.push(`${"#".repeat(Math.min(4, +tag[1]))} ${text()}`); }
+        else if (tag === "p") { if (text()) blocks.push(text()); }
+        else if (tag === "ul" || tag === "ol") {
+          const items = [...n.children].filter((li) => li.tagName === "LI").map((li, i) => `${tag === "ol" ? `${i + 1}.` : "-"} ${inlineMd(li).trim()}`);
+          if (items.length) blocks.push(items.join("\n"));
+        } else if (tag === "blockquote") { if (text()) blocks.push(`> ${text()}`); }
+        else if (tag === "table") {
+          // Tables have no Markdown here, so each row becomes a line with cells separated by " · ".
+          const rows = [...n.querySelectorAll("tr")].map((tr) => [...tr.children].map((td) => inlineMd(td).trim()).filter(Boolean).join(" · ")).filter(Boolean);
+          rows.forEach((r) => blocks.push(r));
+        } else walk(n);
+      }
+    };
+    walk(doc.body);
+    return blocks.join("\n\n");
+  }
+
+  pe("pdf").addEventListener("change", async () => {
+    const file = pe("pdf").files[0];
+    if (!file || !isDocx(file)) return;
+    if (pe("body").value.trim() && !confirm("Replace what's in the Post box with the text of this Word document?")) return;
+    say(postDlg, "Reading the Word document…");
+    try {
+      const mammoth = await loadMammoth();
+      const { value } = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
+      const md = htmlToMarkdown(value);
+      if (!md) throw new Error("That Word document has no text to import. It'll still be attached as a download.");
+      pe("body").value = md;
+      if (!pe("title").value.trim()) pe("title").value = file.name.replace(/\.docx$/i, "").replace(/[_-]+/g, " ").trim();
+      showPreview(true);
+      say(postDlg, "Imported. Check the preview, then publish. Pictures from the document aren't included.", "ok");
+    } catch (err) {
+      fail(postDlg, err);
+    }
+  });
+
   $("[data-new-post]").addEventListener("click", () => requireOwner(() => openPostEditor(null)));
   $("[data-post-edit]").addEventListener("click", () => requireOwner(() => openPostEditor(current)));
 
@@ -432,8 +526,10 @@ const $ = (sel, root = document) => root.querySelector(sel)
     const body = pe("body").value.trim();
     const file = pe("pdf").files[0];
     if (!title) return say(postDlg, "Give the post a title.", "error");
-    if (!body) return say(postDlg, "Write the post before publishing.", "error");
-    if (file && file.size > 20 * 1024 * 1024) return say(postDlg, "That PDF is over 20 MB. Compress it or link to it instead.", "error");
+    if (file && !/\.(pdf|docx)$/i.test(file.name)) return say(postDlg, "Attach a PDF or a Word .docx file. For an older .doc, save it as .docx in Word first.", "error");
+    if (file && file.size > 20 * 1024 * 1024) return say(postDlg, "That file is over 20 MB. Compress it or link to it instead.", "error");
+    if (!body && !file && !(editing && paperOf(editing))) return say(postDlg, "Write the post or attach a paper before publishing.", "error");
+    if (!body && !pe("summary").value.trim()) return say(postDlg, "Add a short summary. With no post text, it's what readers see above the paper.", "error");
 
     let slug = editing ? editing.slug : slugify(title);
     if (!editing) {
@@ -447,16 +543,17 @@ const $ = (sel, root = document) => root.querySelector(sel)
       date: pe("date").value || today(),
       tags: pe("tags").value.split(",").map((t) => t.trim()).filter(Boolean),
       summary: pe("summary").value.trim(),
-      pdf: editing ? editing.pdf || "" : "",
+      paper: editing ? paperOf(editing) : "",
     };
     try {
       if (file) {
-        say(postDlg, "Uploading the PDF…");
-        entry.pdf = `papers/${slug}.pdf`;
-        await putFile(entry.pdf, bytesToBase64(new Uint8Array(await file.arrayBuffer())), `Add paper: ${title}`);
+        say(postDlg, "Uploading the paper…");
+        entry.paper = `papers/${slug}.${file.name.split(".").pop().toLowerCase()}`;
+        await putFile(entry.paper, bytesToBase64(new Uint8Array(await file.arrayBuffer())), `Add paper: ${title}`);
       }
+      if (!entry.paper) delete entry.paper;
       say(postDlg, "Saving the post…");
-      await putFile(`posts/${slug}.md`, toBase64(body + "\n"), `${editing ? "Update" : "Publish"} post: ${title}`);
+      await putFile(`posts/${slug}.md`, toBase64(body ? body + "\n" : ""), `${editing ? "Update" : "Publish"} post: ${title}`);
       const next = [entry, ...posts.filter((p) => p.slug !== slug)].sort((a, b) => b.date.localeCompare(a.date));
       await putFile(POSTS, toBase64(JSON.stringify(next, null, 2) + "\n"), `Update post list: ${title}`);
       posts = next;
@@ -499,6 +596,8 @@ const $ = (sel, root = document) => root.querySelector(sel)
     /* ---------- Writing (blog) ---------- */
   const TYPES = { research: "Research paper", thoughts: "Thoughts on AI" };
   const POSTS = "posts/index.json";
+  // A post's attached paper. Older posts saved it as "pdf".
+  const paperOf = (p) => p.paper || p.pdf || "";
   const listView = $("[data-post-list-view]");
   const postView = $("[data-post-view]");
   const postList = $("[data-post-list]");
@@ -518,6 +617,7 @@ const $ = (sel, root = document) => root.querySelector(sel)
     learning.hidden = false;
   }
 
+  const disqusName = (S.disqus || {}).shortname;
   function renderPostList() {
     const q = search.value.trim().toLowerCase();
     const shown = posts
@@ -529,7 +629,11 @@ const $ = (sel, root = document) => root.querySelector(sel)
       ...shown.map((p) =>
         el("li", { class: `post-card ${p.type}` },
           el("a", { href: `#post-${p.slug}` },
-            el("p", { class: "post-meta" }, el("span", { class: "type", text: TYPES[p.type] || p.type }), el("time", { datetime: p.date, text: fmtDay(p.date) })),
+            el("p", { class: "post-meta" },
+              el("span", { class: "type", text: TYPES[p.type] || p.type }),
+              el("time", { datetime: p.date, text: fmtDay(p.date) }),
+              disqusName ? el("span", { class: "disqus-comment-count", "data-disqus-identifier": p.slug }) : null
+            ),
             el("h3", { text: p.title }),
             el("p", { class: "summary", text: p.summary }),
             el("ul", { class: "tags" }, (p.tags || []).map((t) => el("li", { text: t })))
@@ -537,6 +641,17 @@ const $ = (sel, root = document) => root.querySelector(sel)
         )
       )
     );
+    loadCommentCounts();
+  }
+
+  // Disqus fills each .disqus-comment-count with "N Comments" for that post's thread.
+  function loadCommentCounts() {
+    if (!disqusName) return;
+    if (window.DISQUSWIDGETS) return window.DISQUSWIDGETS.getCount({ reset: true });
+    if (document.getElementById("dsq-count-scr")) return; // still loading; it scans the page when ready
+    const s = el("script", { id: "dsq-count-scr", src: `https://${disqusName}.disqus.com/count.js` });
+    s.async = true;
+    document.body.append(s);
   }
 
   $$("[data-filter]").forEach((chip) =>
@@ -557,9 +672,16 @@ const $ = (sel, root = document) => root.querySelector(sel)
     postView.hidden = false;
     $("[data-post-title]").textContent = p.title;
     $("[data-post-tags]").replaceChildren(...(p.tags || []).map((t) => el("li", { text: t })));
-    const pdf = $("[data-post-pdf]");
-    pdf.hidden = !p.pdf;
-    if (p.pdf) pdf.href = p.pdf;
+    const paper = paperOf(p);
+    const paperLink = $("[data-post-pdf]");
+    paperLink.hidden = !paper;
+    if (paper) {
+      paperLink.href = paper;
+      // Browsers open PDFs in a tab; Word files download.
+      const word = /\.docx$/i.test(paper);
+      paperLink.textContent = word ? "Download the paper (Word)" : "Read the full paper (PDF)";
+      paperLink.toggleAttribute("download", word);
+    }
     const meta = $("[data-post-meta]");
     meta.replaceChildren(el("span", { class: "type", text: TYPES[p.type] || p.type }), el("time", { datetime: p.date, text: fmtDay(p.date) }));
     document.title = `${p.title} · ${S.name}`;
@@ -576,9 +698,13 @@ const $ = (sel, root = document) => root.querySelector(sel)
         text = await res.text();
       }
       if (current !== p) return; // the reader moved on while this loaded
-      body.replaceChildren(renderMarkdown(text));
-      const minutes = Math.max(1, Math.round(text.split(/\s+/).length / 220));
-      meta.append(el("span", { text: `${minutes} min read` }));
+      // A paper posted without its own text shows its summary instead.
+      if (!text.trim()) body.replaceChildren(el("p", { text: p.summary || "" }));
+      else {
+        body.replaceChildren(renderMarkdown(text));
+        const minutes = Math.max(1, Math.round(text.split(/\s+/).length / 220));
+        meta.append(el("span", { text: `${minutes} min read` }));
+      }
     } catch {
       body.replaceChildren(el("p", { class: "empty", text: "This post couldn't load. Refresh the page to try again." }));
     }
@@ -595,7 +721,8 @@ const $ = (sel, root = document) => root.querySelector(sel)
 
   // Each post has its own address (#post-its-slug) so it can be shared and bookmarked.
   function route() {
-    const m = location.hash.match(/^#post-([a-z0-9-]+)$/);
+    // "#!post-..." is the form Disqus links back to.
+    const m = location.hash.match(/^#!?post-([a-z0-9-]+)$/);
     if (m) openPost(m[1]);
     else if (current) closePost();
     applyOwnerMode();
@@ -615,13 +742,19 @@ const $ = (sel, root = document) => root.querySelector(sel)
     setTimeout(() => (btn.textContent = "Copy link"), 2500);
   });
 
-  // Comments and reactions use giscus, which stores them in GitHub Discussions.
+  // Two comment systems, each shown only once it's configured in content.js:
+  // Disqus (guest or social sign-in) and giscus (GitHub Discussions).
   function loadComments(p) {
     const box = $("[data-comments]");
     box.replaceChildren();
     const c = S.comments || {};
+    const dq = (S.disqus || {}).shortname;
+    if (dq) loadDisqus(box, p, dq);
     if (!c.repoId || !c.categoryId) return;
-    box.append(el("h4", { text: "Discussion" }), el("p", { class: "hint", text: "React or leave a comment with your GitHub account." }));
+    box.append(
+      el("h4", { text: dq ? "Discuss on GitHub" : "Discussion" }),
+      el("p", { class: "hint", text: "React or leave a comment with your GitHub account." })
+    );
     const script = document.createElement("script");
     const attrs = {
       src: "https://giscus.app/client.js", "data-repo": c.repo, "data-repo-id": c.repoId,
@@ -633,6 +766,31 @@ const $ = (sel, root = document) => root.querySelector(sel)
     Object.entries(attrs).forEach(([k, v]) => script.setAttribute(k, v));
     script.async = true;
     box.append(script);
+  }
+
+  function loadDisqus(box, p, shortname) {
+    box.append(
+      el("h4", { text: "Comments" }),
+      el("p", { class: "hint", text: "Comment as a guest or sign in with Disqus, Google, Facebook or X." }),
+      el("div", { id: "disqus_thread", class: "disqus" })
+    );
+    // Each post is its own Disqus thread, keyed by slug.
+    const config = function () {
+      this.page.identifier = p.slug;
+      // Disqus drops a plain "#..." from URLs but keeps "#!...", so each post gets its own address.
+      this.page.url = `${location.origin}${location.pathname}#!post-${p.slug}`;
+      this.page.title = p.title;
+    };
+    // embed.js loads once; switching posts afterwards resets it to the new thread.
+    if (window.DISQUS) window.DISQUS.reset({ reload: true, config });
+    else {
+      window.disqus_config = config;
+      if (!document.querySelector("script[data-disqus]")) {
+        const s = el("script", { src: `https://${shortname}.disqus.com/embed.js`, "data-disqus": "", "data-timestamp": String(Date.now()) });
+        s.async = true;
+        document.body.append(s);
+      }
+    }
   }
 
   (async () => {
