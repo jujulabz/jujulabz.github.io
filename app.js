@@ -237,20 +237,45 @@ const $ = (sel, root = document) => root.querySelector(sel)
     return img;
   }
 
+  const finishedNote = $("[data-finished-note]");
+  let pickedBook = null;
+
+  const finishedWhen = (b) =>
+    b.finished ? `, finished ${new Date(b.finished + "T00:00").toLocaleDateString(undefined, { month: "short", year: "numeric" })}` : "";
+
+  // The card under the bookcase: title, author, when it was finished and its note.
+  function showFinishedNote() {
+    finishedNote.hidden = !pickedBook;
+    if (!pickedBook) return finishedNote.replaceChildren();
+    const b = pickedBook;
+    finishedNote.replaceChildren(
+      el("h4", { text: b.title }),
+      el("p", { class: "by", text: (b.author || "") + (b.author ? finishedWhen(b) : finishedWhen(b).replace(/^, f/, "F")) }),
+      el("p", { class: "note", text: b.note || "No note for this one." })
+    );
+  }
+
   function renderBooks() {
     const reading = books.filter((b) => !isDone(b));
     const done = books.filter(isDone).sort((a, b) => (b.finished || "").localeCompare(a.finished || ""));
 
     $("[data-finished-count]").textContent = done.length ? `(${done.length})` : "";
+    // Keep the open note on the same book across re-renders; otherwise start on the most recent one.
+    pickedBook = done.find((b) => b.title === pickedBook?.title) || done[0] || null;
     bookcase.replaceChildren(
       ...(done.length
         ? done.map((b, i) => {
             const label = b.author ? `${b.title} by ${b.author}` : b.title;
-            const when = b.finished ? `, finished ${new Date(b.finished + "T00:00").toLocaleDateString(undefined, { month: "short", year: "numeric" })}` : "";
-            return el("li", { title: label + when }, coverOf(b, i, label));
+            const btn = el("button", { type: "button", class: "book-btn", title: label + finishedWhen(b), "aria-pressed": String(b === pickedBook) },
+              coverOf(b, i, label),
+              b.note ? el("span", { class: "has-note", "aria-hidden": "true" }) : null
+            );
+            btn.addEventListener("click", () => { pickedBook = b; renderBooks(); bookcase.querySelectorAll(".book-btn")[i].focus(); });
+            return el("li", {}, btn);
           })
         : [el("li", { class: "empty", text: "Finished books will line up here." })])
     );
+    showFinishedNote();
 
     if (!reading.length) return shelf.replaceChildren(el("li", { class: "empty", text: "Nothing on the nightstand right now." }));
     shelf.replaceChildren(
